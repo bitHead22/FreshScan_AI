@@ -417,21 +417,79 @@ async def scan_auto(
         return {"success": True, "scan": payload}
 
     # ── Real inference path ───────────────────────────────────────────────────
+    # Mirrors the auto_test.py pipeline exactly:
+    # 1. Route the image to detect its type (BODY / EYE / GILL)
+    # 2. Run ONLY the specialized model for that type
+    # 3. Build a fusion result that treats unseen biomarkers as neutral (0.5)
     from router import classify_image_type, ImageType
+    from inference import scan_whole_body, scan_eyes, scan_gills
 
     img        = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     image_type = classify_image_type(img)
+    print(f"   [scan-auto] Detected image type: {image_type.value}")
 
     if image_type == ImageType.NOT_A_FISH:
         raise HTTPException(status_code=422, detail="Uploaded image does not appear to contain a fish.")
 
-    body_logits = predict_stream_a(img)
-    eye_logits  = predict_stream_b(img)
-    gill_logits = predict_stream_b(img)
+    # Run specialised inference — only the model that matches the detected part
+    NEUTRAL = 0.5  # score for biomarkers that weren't assessed
 
-    fusion     = process_and_fuse(body_logits, eye_logits, gill_logits, temperature=1.5)
-    photo_url  = await _upload_image(image_bytes, str(current_user.id), scan_id)
-    payload    = _build_scan_payload(fusion, scan_id, display_id, photo_url)
+    if image_type == ImageType.BODY:
+        body_result = scan_whole_body(img)
+        body_score  = (body_result["C1_Fresh"] * 1.0
+                       + body_result["C2_Moderate"] * 0.5
+                       + body_result["C3_Spoiled"]  * 0.0)
+        eye_score  = NEUTRAL
+        gill_score = NEUTRAL
+        # Confidence is from the body stream only
+        confidence = float(max(body_result["C1_Fresh"],
+                               body_result["C2_Moderate"],
+                               body_result["C3_Spoiled"]))
+
+    elif image_type == ImageType.EYE:
+        eye_result = scan_eyes(img)
+        eye_score  = float(eye_result["Fresh"])
+        body_score = NEUTRAL
+        gill_score = NEUTRAL
+        confidence = float(max(eye_result.values()))
+
+    elif image_type == ImageType.GILL:
+        gill_result = scan_gills(img)
+        gill_score  = float(gill_result["Fresh"])
+        body_score  = NEUTRAL
+        eye_score   = NEUTRAL
+        confidence  = float(max(gill_result.values()))
+
+    else:  # UNKNOWN — fall back to body model as a safe default
+        body_result = scan_whole_body(img)
+        body_score  = (body_result["C1_Fresh"] * 1.0
+                       + body_result["C2_Moderate"] * 0.5
+                       + body_result["C3_Spoiled"]  * 0.0)
+        eye_score  = NEUTRAL
+        gill_score = NEUTRAL
+        confidence = float(max(body_result["C1_Fresh"],
+                               body_result["C2_Moderate"],
+                               body_result["C3_Spoiled"]))
+
+    # Fuse the available scores using the same weights as process_and_fuse()
+    # (50 % body, 25 % eye, 25 % gill) then derive grade / flags
+    final_score = (0.5 * body_score) + (0.25 * eye_score) + (0.25 * gill_score)
+    final_score_percent = final_score * 100.0
+
+    fusion = {
+        "final_score_percent":        float(final_score_percent),
+        "confidence_score":           confidence,
+        "uncertain_prediction_flag":  confidence < 0.70,
+        "regional_breakdown": {
+            "body_freshness_score": float(body_score),
+            "eye_freshness_score":  float(eye_score),
+            "gill_freshness_score": float(gill_score),
+        },
+    }
+
+    photo_url = await _upload_image(image_bytes, str(current_user.id), scan_id)
+    payload   = _build_scan_payload(fusion, scan_id, display_id, photo_url)
+    print(f"   [scan-auto] Final score: {final_score_percent:.1f}% | Grade: {payload['grade']} | Confidence: {confidence:.2%}")
 
     try:
         _db().table("scans").insert({
