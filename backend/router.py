@@ -115,35 +115,49 @@ def _has_red_dominance(image: Image.Image) -> tuple[bool, float]:
 def _has_dark_circular_region(img_array: np.ndarray) -> tuple[bool, float]:
     """
     Checks for a distinct dark circular pupil-like region surrounded by a lighter iris.
-    This is the unique visual signature of a fish eye closeup.
+    Uses a sliding window to robustly detect both centered and off-center eyes.
     Returns (has_eye_structure, score).
     """
     gray = np.mean(img_array, axis=2)
     h, w = gray.shape
 
-    # Sample a central region where the eye is most likely to be
-    cy, cx = h // 2, w // 2
-    sample_radius = min(h, w) // 4
+    # Sample box size to simulate a pupil (approx 20% of image dimension)
+    box_s = min(h, w) // 5
+    step = box_s // 2
+    
+    best_contrast = 0.0
 
-    y1 = max(0, cy - sample_radius)
-    y2 = min(h, cy + sample_radius)
-    x1 = max(0, cx - sample_radius)
-    x2 = min(w, cx + sample_radius)
+    for y in range(0, h - box_s + 1, step):
+        for x in range(0, w - box_s + 1, step):
+            center_crop = gray[y:y+box_s, x:x+box_s]
+            center_mean = center_crop.mean()
+            
+            # The pupil must be reasonably dark (less than 120 out of 255)
+            # If it's too bright, it's not a black pupil
+            if center_mean > 120:
+                continue
+                
+            # Define surrounding ring (twice the box size)
+            ry1 = max(0, y - box_s)
+            ry2 = min(h, y + 2*box_s)
+            rx1 = max(0, x - box_s)
+            rx2 = min(w, x + 2*box_s)
+            
+            surround_area = gray[ry1:ry2, rx1:rx2]
+            
+            # Compute sum and count of the surrounding ring specifically
+            surround_sum = surround_area.sum() - center_crop.sum()
+            surround_count = surround_area.size - center_crop.size
+            
+            if surround_count > 0:
+                surround_mean = surround_sum / surround_count
+                contrast = surround_mean - center_mean
+                if contrast > best_contrast:
+                    best_contrast = contrast
 
-    center_crop = gray[y1:y2, x1:x2]
-    surrounding = np.concatenate([
-        gray[:y1, :].flatten(),
-        gray[y2:, :].flatten(),
-        gray[:, :x1].flatten(),
-        gray[:, x2:].flatten()
-    ])
+    # An eye closeup typically has a very stark contrast between pupil and iris (>35)
+    return best_contrast > 35, float(best_contrast)
 
-    center_mean = center_crop.mean()
-    surrounding_mean = surrounding.mean() if surrounding.size > 0 else center_mean
-
-    # An eye has a dark center, lighter surrounding (iris/sclera)
-    contrast_score = surrounding_mean - center_mean
-    return contrast_score > 25, contrast_score
 
 
 def classify_image_type(image: Image.Image) -> ImageType:
