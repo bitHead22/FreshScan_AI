@@ -7,7 +7,7 @@ import type {
 } from './types';
 
 // Base URL — override with VITE_API_URL in .env for production
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:8000';
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || 'https://karansingh12-freshscan-api.hf.space';
 
 // ── Token management ──────────────────────────────────────────────────────────
 

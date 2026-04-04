@@ -36,8 +36,8 @@ from auth import get_current_user, get_google_oauth_url, exchange_code_for_sessi
 SUPABASE_URL         = os.environ.get("SUPABASE_URL", "https://mjklfhjnebidbsizulgr.supabase.co")
 SUPABASE_KEY         = os.environ.get("SUPABASE_KEY", "")
 SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
-API_BASE_URL         = os.environ.get("API_BASE_URL", "http://localhost:8000")
-FRONTEND_URL         = os.environ.get("FRONTEND_URL", "http://localhost:5173")
+API_BASE_URL         = os.environ.get("API_BASE_URL", "https://karansingh12-freshscan-api.hf.space")
+FRONTEND_URL         = os.environ.get("FRONTEND_URL", "https://fresh-scan-ai.vercel.app")
 
 # Model paths — resolve relative to repo root, fully overridable via env vars
 _repo_root    = Path(__file__).parent.parent
@@ -276,10 +276,8 @@ async def _upload_image(image_bytes: bytes, user_id: str, scan_id: str) -> Optio
 # ── AUTH ──────────────────────────────────────────────────────────────────────
 
 @app.get("/api/v1/auth/login/google")
-async def login_google(request: Request):
-    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
-    host = request.headers.get("x-forwarded-host", request.url.netloc)
-    callback_url = f"{scheme}://{host}/api/v1/auth/callback"
+async def login_google():
+    callback_url = f"{API_BASE_URL}/api/v1/auth/callback"
     try:
         url = get_google_oauth_url(redirect_to=callback_url)
         return RedirectResponse(url=url)
