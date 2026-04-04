@@ -10,17 +10,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/gloooomed/FreshScan/issues/new?labels=bug">Report Bug</a>
+  <a href="https://github.com/gloooomed/FreshScan_AI/issues/new?labels=bug">Report Bug</a>
   ·
-  <a href="https://github.com/gloooomed/FreshScan/issues/new?labels=enhancement">Request Feature</a>
+  <a href="https://github.com/gloooomed/FreshScan_AI/issues/new?labels=enhancement">Request Feature</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/gloooomed/FreshScan/stargazers">
-    <img src="https://img.shields.io/github/stars/gloooomed/FreshScan?style=for-the-badge&labelColor=1a1a2e&color=4f8ef7&label=STARS" alt="Stars" />
+  <a href="https://github.com/gloooomed/FreshScan_AI/stargazers">
+    <img src="https://img.shields.io/github/stars/gloooomed/FreshScan_AI?style=for-the-badge&labelColor=1a1a2e&color=4f8ef7&label=STARS" alt="Stars" />
   </a>
-  <a href="https://github.com/gloooomed/FreshScan/forks">
-    <img src="https://img.shields.io/github/forks/gloooomed/FreshScan?style=for-the-badge&labelColor=1a1a2e&color=4f8ef7&label=FORKS" alt="Forks" />
+  <a href="https://github.com/gloooomed/FreshScan_AI/forks">
+    <img src="https://img.shields.io/github/forks/gloooomed/FreshScan_AI?style=for-the-badge&labelColor=1a1a2e&color=4f8ef7&label=FORKS" alt="Forks" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/LICENSE-MIT-brightgreen?style=for-the-badge&labelColor=1a1a2e" alt="License" />
@@ -52,8 +52,8 @@
 ## Getting Started
 
 ```bash
-git clone https://github.com/gloooomed/FreshScan.git
-cd FreshScan
+git clone https://github.com/gloooomed/FreshScan_AI.git
+cd FreshScan_AI
 npm install
 ```
 
@@ -68,7 +68,7 @@ npm run dev
 ## Project Structure
 
 ```
-FreshScan/
+FreshScan_AI/
 ├── backend/                  # FastAPI backend
 │   ├── main.py               # Application entry point
 │   └── api/                  # Endpoints (scan, history, vendors)
