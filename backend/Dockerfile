@@ -13,9 +13,11 @@ ENV HOME=/home/user \
 
 WORKDIR /home/user/app
 
-# Install CPU-only PyTorch first (saves ~1.5 GB vs CUDA build)
-RUN pip install --no-cache-dir --upgrade pip \
- && pip install --no-cache-dir \
+# Pin NumPy <2.0 first — torch 2.2.2 was compiled against NumPy 1.x
+RUN pip install --no-cache-dir "numpy>=1.26.0,<2.0"
+
+# Install CPU-only PyTorch (saves ~1.5 GB vs CUDA build)
+RUN pip install --no-cache-dir \
     torch==2.2.2 \
     torchvision==0.17.2 \
     --index-url https://download.pytorch.org/whl/cpu
