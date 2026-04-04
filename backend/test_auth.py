@@ -19,7 +19,7 @@ import os
 import sys
 import requests
 
-BASE_URL = os.environ.get("API_BASE_URL", "http://localhost:8000")
+BASE_URL = os.environ.get("API_BASE_URL", "https://karansingh12-freshscan-api.hf.space")
 
 # ─── Option A: Provide a token directly (from Google OAuth browser flow) ────
 # Paste the token shown on the /api/v1/auth/callback success page here.
