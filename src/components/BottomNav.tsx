@@ -11,7 +11,7 @@ export default function BottomNav() {
   const location = useLocation();
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 glass-panel border-t border-outline-variant/15">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 navbar-blur border-t border-outline-variant/15">
       <div className="flex items-center justify-around h-16 px-2">
         {navItems.map(({ to, icon: Icon, label }) => {
           const isActive = location.pathname === to;
