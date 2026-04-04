@@ -4,6 +4,7 @@ from enum import Enum
 import torch
 import torch.nn as nn
 from torchvision import models, transforms
+import torchvision.transforms.functional as TF
 
 
 class ImageType(Enum):
@@ -34,12 +35,20 @@ FISH_CLASS_INDICES = {
     397, # puffer fish
 }
 
-# ImageNet normalization & resize for the ImageNet-pretrained gate model
-_gate_transform = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-])
+# ImageNet normalization & resize for the ImageNet-pretrained gate model.
+# NOTE: We deliberately avoid transforms.ToTensor() because it calls
+# torch.from_numpy() which crashes when NumPy's C-API is broken by a
+# version mismatch (e.g. NumPy 2.x installed alongside torch built for 1.x).
+# TF.pil_to_tensor reads PIL's internal buffer directly — no NumPy needed.
+_gate_resize = transforms.Resize((224, 224))
+_gate_normalize = transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+
+def _pil_to_tensor_safe(img: Image.Image) -> torch.Tensor:
+    """Convert PIL image to float tensor [0,1] without touching NumPy."""
+    img = _gate_resize(img)
+    t = TF.pil_to_tensor(img)          # uint8 [C,H,W], no numpy
+    t = t.float() / 255.0              # scale to [0,1]
+    return _gate_normalize(t)
 
 _gate_model = None
 
@@ -60,7 +69,7 @@ def is_valid_fish_image(image: Image.Image) -> tuple[bool, float]:
     Returns (is_fish, top_score).
     """
     model = _get_gate_model()
-    tensor = _gate_transform(image).unsqueeze(0)
+    tensor = _pil_to_tensor_safe(image).unsqueeze(0)
     
     with torch.no_grad():
         logits = model(tensor)
@@ -86,7 +95,8 @@ def _has_red_dominance(image: Image.Image) -> tuple[bool, float]:
     Returns (is_dominant, red_ratio).
     """
     hsv = image.convert('HSV')
-    hsv_array = np.array(hsv, dtype=np.float32)
+    # Use torch tensor conversion instead of np.array to avoid NumPy C-API issues
+    hsv_array = TF.pil_to_tensor(hsv).permute(1, 2, 0).float().numpy()
 
     h, s, v = hsv_array[:, :, 0], hsv_array[:, :, 1], hsv_array[:, :, 2]
 
@@ -150,7 +160,7 @@ def classify_image_type(image: Image.Image) -> ImageType:
     # Resize to a standard working size for consistent analysis
     img = image.copy()
     img.thumbnail((512, 512))
-    img_array = np.array(img, dtype=np.float32)
+    img_array = TF.pil_to_tensor(img).permute(1, 2, 0).float().numpy()
 
     # --- Step 1: Check for Gill (Red Color Dominance) ---
     is_gill, red_ratio = _has_red_dominance(img)

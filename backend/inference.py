@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torchvision import models, transforms
+import torchvision.transforms.functional as TF
 from PIL import Image
 
 # Setup Device
@@ -56,17 +57,18 @@ stream_b_model = None
 # Extracted base torchvision normalization
 common_normalize = transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
 
-stream_a_transforms = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    common_normalize
-])
+_resize_224 = transforms.Resize((224, 224))
+_resize_64  = transforms.Resize((64, 64))
 
-stream_b_transforms = transforms.Compose([
-    transforms.Resize((64, 64)),
-    transforms.ToTensor(),
-    common_normalize
-])
+def _to_tensor_safe(img: Image.Image, size: tuple) -> torch.Tensor:
+    """PIL → float tensor [0,1] without using NumPy (avoids NumPy C-API crashes)."""
+    resize = _resize_224 if size == (224, 224) else _resize_64
+    t = TF.pil_to_tensor(resize(img)).float() / 255.0
+    return common_normalize(t)
+
+# Legacy references kept for GradCAM hook in main.py
+stream_a_transforms = lambda img: _to_tensor_safe(img, (224, 224))
+stream_b_transforms = lambda img: _to_tensor_safe(img, (64, 64))
 
 # --- Initialization / Loading ---
 def load_models(stream_a_path: str, stream_b_path: str):
