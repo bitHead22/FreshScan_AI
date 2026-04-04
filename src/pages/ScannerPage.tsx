@@ -11,7 +11,6 @@ export default function ScannerPage() {
   const [progress, setProgress]   = useState(0);
   const [freshness, setFreshness] = useState<number | null>(null);
   const [error, setError]         = useState('');
-  const [cameraError, setCameraError] = useState<string | null>(null);
   const [flashOn, setFlashOn]     = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [uploadPreviewUrl, setUploadPreviewUrl] = useState<string | null>(null);
@@ -33,20 +32,10 @@ export default function ScannerPage() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode } });
         if (cancelled) { stream.getTracks().forEach(t => t.stop()); return; }
-        setCameraError(null);
         streamRef.current = stream;
         if (videoRef.current) videoRef.current.srcObject = stream;
       } catch (err) {
-        if (cancelled) return;
-        const name = (err as Error).name;
-        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-          setCameraError('Camera access was denied. Please allow camera permission in your browser settings, or use the Upload Photo option below.');
-        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-          setCameraError('No camera detected on this device. Use the Upload Photo option below.');
-        } else {
-          setCameraError('Camera unavailable. Use the Upload Photo option below.');
-        }
-        console.error('Camera error:', err);
+        if (!cancelled) console.error('Camera error:', err);
       }
     }
 
@@ -192,14 +181,6 @@ export default function ScannerPage() {
               alt="Upload preview"
               className="absolute inset-0 w-full h-full object-contain z-0 bg-surface-lowest"
             />
-          ) : cameraError ? (
-            /* Camera permission denied — show friendly message */
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 z-0">
-              <Camera size={40} className="text-on-surface-variant opacity-40" />
-              <p className="font-[family-name:var(--font-mono)] text-xs text-on-surface-variant text-center leading-relaxed tracking-wide">
-                {cameraError}
-              </p>
-            </div>
           ) : (
             /* Live camera feed */
             <video
