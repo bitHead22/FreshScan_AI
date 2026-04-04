@@ -14,7 +14,7 @@ try:
 except ImportError:
     pass
 
-from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Depends, Query
+from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Depends, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from supabase import create_client, Client
@@ -276,8 +276,10 @@ async def _upload_image(image_bytes: bytes, user_id: str, scan_id: str) -> Optio
 # ── AUTH ──────────────────────────────────────────────────────────────────────
 
 @app.get("/api/v1/auth/login/google")
-async def login_google():
-    callback_url = f"{API_BASE_URL}/api/v1/auth/callback"
+async def login_google(request: Request):
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+    host = request.headers.get("x-forwarded-host", request.url.netloc)
+    callback_url = f"{scheme}://{host}/api/v1/auth/callback"
     try:
         url = get_google_oauth_url(redirect_to=callback_url)
         return RedirectResponse(url=url)
@@ -286,19 +288,22 @@ async def login_google():
 
 
 @app.get("/api/v1/auth/callback")
-async def auth_callback(code: str = Query(...)):
+async def auth_callback(request: Request, code: str = Query(...)):
     try:
         session      = exchange_code_for_session(code)
         access_token = session.access_token
         refresh_token = session.refresh_token or ""
+        
+        frontend_base = os.environ.get("FRONTEND_URL", "https://fresh-scan-ai.vercel.app")
         redirect_url  = (
-            f"{FRONTEND_URL}/auth"
+            f"{frontend_base}/auth"
             f"?access_token={access_token}"
             f"&refresh_token={refresh_token}"
         )
         return RedirectResponse(url=redirect_url)
     except Exception as exc:
-        error_url = f"{FRONTEND_URL}/auth?error=auth_failed"
+        frontend_base = os.environ.get("FRONTEND_URL", "https://fresh-scan-ai.vercel.app")
+        error_url = f"{frontend_base}/auth?error=auth_failed"
         print(f"Auth callback error: {exc}")
         return RedirectResponse(url=error_url)
 
