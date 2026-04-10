@@ -132,3 +132,4 @@ Contributions are welcome! Here's how to get involved:
 ## License
 
 MIT with Commons Clause - free for personal and educational use. Commercial use not permitted without permission. See [LICENSE](LICENSE) for details.
+
